@@ -1,0 +1,51 @@
+{
+  "name": "vizly",
+  "version": "0.1.0",
+  "description": "Vizly visualization components for Vue 3",
+  "type": "module",
+  "main": "./dist/vizly.umd.cjs",
+  "module": "./dist/vizly.js",
+  "exports": {
+    ".": {
+      "import": "./dist/vizly.js",
+      "require": "./dist/vizly.umd.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0",
+    "d3": "^7.9.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.4",
+    "d3": "^7.9.0",
+    "pug": "^3.0.3",
+    "sass": "^1.86.0",
+    "vite": "^5.4.19",
+    "vue": "^3.5.38",
+    "storybook": "8.6.18",
+    "@storybook/vue3": "8.6.18",
+    "@storybook/vue3-vite": "8.6.18",
+    "@storybook/addon-essentials": "8.6.18",
+    "@storybook/blocks": "8.6.18",
+    "@storybook/test": "8.6.18",
+    "@storybook/addon-onboarding": "8.6.18",
+    "@storybook/addon-interactions": "8.6.18"
+  },
+  "keywords": [
+    "vue",
+    "visualization",
+    "vizly",
+    "protein"
+  ],
+  "license": "MIT"
+}

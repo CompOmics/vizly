@@ -1,0 +1,12 @@
+node_modules/
+dist/
+storybook-static/
+.env
+.env.local
+.env.*.local
+.DS_Store
+.claude/
+
+*.log
+*storybook.log
+*.tsbuildinfo
