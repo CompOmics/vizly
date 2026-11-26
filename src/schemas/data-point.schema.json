@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "data-point",
+  "title": "DataPoint",
+  "description": "A generic annotated position on a protein sequence. Used as array items in the `points` prop of LollipopPlot. Only `position` is required; all other fields are passed through to the tooltip and colour/value callbacks.",
+  "type": "object",
+  "required": ["position"],
+  "additionalProperties": true,
+  "properties": {
+    "position": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based position on the protein sequence where the lollipop is drawn."
+    }
+  },
+  "examples": [
+    {
+      "position": 42,
+      "modification": "Phospho",
+      "modification_type": "Post-translational",
+      "source": "UniProt"
+    }
+  ]
+}

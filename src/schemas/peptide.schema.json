@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "peptide",
+  "title": "Peptide",
+  "description": "A single peptide entry. Used as array items in the `items` prop of CoveragePlot.",
+  "type": "object",
+  "required": ["peptide_sequence", "peptide_start", "peptide_end"],
+  "additionalProperties": true,
+  "properties": {
+    "peptide_sequence": {
+      "type": "string",
+      "description": "Amino acid sequence of the peptide."
+    },
+    "peptide_start": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based start position of the peptide in the protein sequence."
+    },
+    "peptide_end": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based end position of the peptide in the protein sequence."
+    },
+    "peptide_modification_position": {
+      "type": ["integer", "null"],
+      "description": "Position of the primary modification within the peptide (1-based), or null if none."
+    },
+    "peptide_modifications": {
+      "type": "array",
+      "description": "All modifications present on this peptide.",
+      "items": {
+        "type": "object",
+        "required": ["modification_position", "unimod_name"],
+        "properties": {
+          "modification_position": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Position of the modification within the peptide sequence (1-based)."
+          },
+          "unimod_name": {
+            "type": "string",
+            "description": "Unimod modification name (e.g. 'Phospho', 'Oxidation')."
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "project_id": {
+      "type": "string",
+      "description": "ProteomeXchange project identifier (e.g. 'PXD001234')."
+    },
+    "project_frequency": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of times this peptide was observed across projects."
+    },
+    "usi_string": {
+      "type": ["string", "null"],
+      "description": "Universal Spectrum Identifier (USI) for the best-scoring PSM, or null."
+    }
+  }
+}

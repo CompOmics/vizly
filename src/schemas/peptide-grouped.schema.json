@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "peptide-grouped",
+  "title": "PeptideGrouped",
+  "description": "A single peptide entry. Used as array items in the `items` prop of CoveragePlotGrouped. Lighter than the full Peptide schema — grouping is done internally by the component.",
+  "type": "object",
+  "required": ["peptide_sequence", "peptide_start", "peptide_end"],
+  "additionalProperties": true,
+  "properties": {
+    "peptide_sequence": {
+      "type": "string",
+      "description": "Amino acid sequence of the peptide."
+    },
+    "peptide_start": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based start position of the peptide in the protein sequence."
+    },
+    "peptide_end": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based end position of the peptide in the protein sequence."
+    },
+    "peptide_modification_position": {
+      "type": ["integer", "null"],
+      "description": "Position of the primary modification within the peptide (1-based), or null if none."
+    },
+    "uniprot_position": {
+      "type": ["integer", "null"],
+      "description": "UniProt position of the modification on the protein, or null."
+    },
+    "project_id": {
+      "type": ["string", "null"],
+      "description": "ProteomeXchange project identifier (e.g. 'PXD001234'), or null."
+    }
+  }
+}

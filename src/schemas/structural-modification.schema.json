@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "structural-modification",
+  "title": "StructuralModification",
+  "description": "Per-residue structural annotation overlaid on the network graph. Used as array items in the `modifications` prop of NetworkComponentD3.",
+  "type": "object",
+  "required": [],
+  "additionalProperties": true,
+  "properties": {
+    "uniprot_position": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "description": "1-based residue position in the UniProt canonical sequence."
+    },
+    "chain": {
+      "type": ["string", "null"],
+      "description": "PDB chain identifier (e.g. 'A')."
+    },
+    "residue": {
+      "type": ["string", "null"],
+      "maxLength": 1,
+      "description": "Single-letter amino acid code."
+    },
+    "secondary_structure": {
+      "type": ["string", "null"],
+      "description": "DSSP secondary structure assignment (e.g. 'H', 'E', 'C')."
+    },
+    "asa": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Absolute solvent-accessible surface area (Å²)."
+    },
+    "rsa": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Relative solvent-accessible surface area, normalised to [0, 1]."
+    },
+    "position_label": {
+      "type": ["string", "null"],
+      "description": "Display label for this residue position (e.g. 'A42')."
+    }
+  }
+}

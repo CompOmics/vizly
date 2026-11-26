@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "modification-record",
+  "title": "ModificationRecord",
+  "description": "A modification observation tied to a project and a sequence position. Used as array items in the `modifications` prop of DotMatrix. One row in the matrix corresponds to a unique `project_id`; one column to a unique `position`.",
+  "type": "object",
+  "required": ["project_id", "position"],
+  "additionalProperties": true,
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Row identifier — typically a modification name or a ProteomeXchange project ID."
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based position on the protein sequence."
+    },
+    "unimod_classification": {
+      "type": "string",
+      "description": "High-level modification category (e.g. 'Post-translational', 'Chemical derivative'). Used to assign colour when `modificationColors` is provided."
+    },
+    "unimod_name": {
+      "type": "string",
+      "description": "Unimod modification name (e.g. 'Phospho', 'Oxidation')."
+    },
+    "source": {
+      "type": "string",
+      "description": "Data source (e.g. 'UniProt', 'PhosphoSitePlus', 'MaxQuant')."
+    },
+    "numberProjects": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of projects reporting this modification at this position."
+    },
+    "numberPeptidoforms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of distinct peptidoforms supporting this modification."
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "bio-property",
+  "title": "BioPropertyEntry",
+  "description": "Per-residue biophysical annotation. Used as array items in the `bioProperties` prop of LinesChart. The component auto-discovers all numeric fields (except `position`) and renders one line per field.",
+  "type": "object",
+  "required": ["position", "residue"],
+  "additionalProperties": true,
+  "properties": {
+    "position": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based residue position on the protein sequence."
+    },
+    "residue": {
+      "type": "string",
+      "maxLength": 1,
+      "description": "Single-letter amino acid code at this position."
+    },
+    "secondary_structure": {
+      "type": "string",
+      "enum": ["H", "E", "C"],
+      "description": "DSSP secondary structure assignment: H = helix, E = strand, C = coil."
+    },
+    "backbone_dynamics": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Predicted backbone flexibility score in [0, 1]."
+    },
+    "disordered_propensity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Predicted intrinsic disorder propensity in [0, 1]."
+    },
+    "early_folding": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Early-folding propensity score in [0, 1]."
+    }
+  }
+}

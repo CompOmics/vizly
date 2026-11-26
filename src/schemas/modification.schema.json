@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "modification",
+  "title": "Modification",
+  "description": "A PTM observation on a specific protein residue. Used as array items in the `modifications` prop of StackedDotPlot. Multiple entries at the same `uniprotPosition` are stacked vertically.",
+  "type": "object",
+  "required": [
+    "modificationType",
+    "modificationName",
+    "modifiedResidue",
+    "unimodModificationName",
+    "source",
+    "unimodId",
+    "uniprotPosition"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "modificationType": {
+      "type": "string",
+      "description": "High-level category of the modification (e.g. 'Post-translational', 'Chemical derivative', 'Artefact'). Used to look up colour in `modificationColors`."
+    },
+    "modificationName": {
+      "type": "string",
+      "description": "Human-readable name of the modification (e.g. 'Phosphoserine')."
+    },
+    "modifiedResidue": {
+      "type": "string",
+      "maxLength": 1,
+      "description": "Single-letter amino acid code of the modified residue."
+    },
+    "unimodModificationName": {
+      "type": "string",
+      "description": "Standardised Unimod modification name (e.g. 'Phospho', 'Oxidation')."
+    },
+    "source": {
+      "type": "string",
+      "description": "Data source (e.g. 'UniProt', 'PhosphoSitePlus', 'MaxQuant', 'PRIDE')."
+    },
+    "unimodId": {
+      "type": "string",
+      "description": "Unimod accession as a string (e.g. '21' for Phospho)."
+    },
+    "uniprotPosition": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based position of the modified residue in the UniProt canonical sequence."
+    },
+    "peptides": {
+      "type": "array",
+      "description": "Peptide evidence supporting this modification (may be empty).",
+      "items": {}
+    }
+  }
+}

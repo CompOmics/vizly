@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "peptide-range",
+  "title": "PeptideRange",
+  "description": "Minimal peptide record with only positional information. Used as array items in the `items` prop of CoveragePlotLine.",
+  "type": "object",
+  "required": ["peptide_start", "peptide_end"],
+  "additionalProperties": true,
+  "properties": {
+    "peptide_start": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based start position of the peptide in the protein sequence."
+    },
+    "peptide_end": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based end position of the peptide in the protein sequence."
+    }
+  }
+}
