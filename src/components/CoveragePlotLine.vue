@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, useTemplateRef, watch, type PropType } from 'vue'
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch, type PropType } from 'vue'
 import * as d3 from 'd3'
 import { useSharedZoomService } from '@/composables/SharedZoomService.js'
 import { setHighlightedPeptideService } from '@/composables/HighlightedPeptide.js'
@@ -58,7 +58,7 @@ const coverageData = computed<CoveragePoint[]>(() => {
 
     for (const peptide of peptides) {
         const start = Math.max(1, Number(peptide.peptide_start || 0))
-        const end = Math.min(sequence.length, Number(peptide.peptide_end || 0))
+        const end = Math.min(sequenceStr.length, Number(peptide.peptide_end || 0))
 
         if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) continue
 
@@ -334,6 +334,10 @@ watch(finalDomain, () => {
             .scale(innerWidth / visibleWidth)
             .translate(-xScale(domain[0]), 0)
     )
+})
+
+onMounted(() => {
+    renderChart()
 })
 
 onBeforeUnmount(() => {

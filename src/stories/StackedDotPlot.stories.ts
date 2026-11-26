@@ -44,6 +44,31 @@ export const WithXAxis: Story = {
     },
 }
 
+// 60 modifications stacked at a single position — exercises the dynamic plot
+// height, which used to clip stacks deeper than ~40 items at a fixed 500px.
+const denseStackModifications = [
+    ...modifications,
+    ...Array.from({ length: 60 }, (_, i) => ({
+        modificationType:       'Post-translational',
+        modificationName:       `Synthetic mod ${i}`,
+        modifiedResidue:        'S',
+        unimodModificationName: `SyntheticMod${i}`,
+        source:                 'Synthetic',
+        unimodId:               String(1000 + i),
+        uniprotPosition:        75,
+        peptides:               [],
+    })),
+]
+
+export const ManyModificationsAtOnePosition: Story = {
+    args: {
+        sequence:           SAMPLE_SEQUENCE,
+        modifications:      denseStackModifications,
+        modificationColors: defaultModificationColors,
+        showXAxis:          false,
+    },
+}
+
 export const CustomColors: Story = {
     args: {
         sequence:    SAMPLE_SEQUENCE,

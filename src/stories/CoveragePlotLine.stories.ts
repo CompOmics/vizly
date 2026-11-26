@@ -14,6 +14,6 @@ type Story = StoryObj<typeof CoveragePlotLine>
 export const Default: Story = {
     args: {
         sequence: SAMPLE_SEQUENCE,
-        peptides: SAMPLE_PEPTIDES,
+        items: SAMPLE_PEPTIDES,
     },
 }

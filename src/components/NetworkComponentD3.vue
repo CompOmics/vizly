@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount, computed, useTemplateRef } from "vue";
+import { ref, watch, onMounted, onBeforeUnmount, computed, useTemplateRef, type PropType } from "vue";
 import * as d3 from "d3";
 
 // Define component props
@@ -17,6 +17,12 @@ const props = defineProps({
     linkOpacity: { type: Number, default: 0.6 },
     maxSimulationTicks: { type: Number, default: 180 },
     labelNodeLimit: { type: Number, default: 300 },
+    // node id (residue number) -> fill colour; replaces the built-in phosphorylation/mutation colouring
+    nodeColors: { type: Object as PropType<Record<string, string> | null>, default: null },
+    // fill of nodes missing from nodeColors
+    defaultNodeColor: { type: String, default: "#64748b" },
+    // node id -> extra tooltip text, shown under the position when nodeColors is used
+    nodeTooltips: { type: Object as PropType<Record<string, string> | null>, default: null },
 })
 interface Node {
     id: string
@@ -142,6 +148,7 @@ const modificationStateByPosition = computed(() => {
 })
 
 const getNodeFill = (nodeId: string) => {
+    if (props.nodeColors) return props.nodeColors[nodeId] ?? props.defaultNodeColor
     const residuePosition = Number(nodeId)
     const state = modificationStateByPosition.value.get(residuePosition)
 
@@ -170,6 +177,20 @@ const selectedNodeTitle = computed(() => {
     const aa = residueLetterForNode(String(node?.id || ""))
     return aa ? `${baseTitle} | Residue: ${aa}` : baseTitle
 })
+
+let nodeSelection: d3.Selection<any, any, any, any> | null = null
+
+const nodeTooltipText = (d: any): string => {
+    const extra = props.nodeTooltips?.[String(d.id)]
+    return extra ? `${getNodeTitle(d)}\n${extra}` : getNodeTitle(d)
+}
+
+// recolouring only touches the existing circles; redrawing would restart the layout
+const applyNodeStyles = () => {
+    if (!nodeSelection) return
+    nodeSelection.attr("fill", (d: any) => getNodeFill(d.id))
+    if (props.nodeColors) nodeSelection.select("title").text((d: any) => nodeTooltipText(d))
+}
 
 // Methods
 const processNetworkData = () => {
@@ -304,7 +325,9 @@ const draw = () => {
         .style("pointer-events", "none");
 
     // Tooltips
+    nodeSelection = node
     node.append("title").text((d) => {
+        if (props.nodeColors) return nodeTooltipText(d)
         let tooltip = getNodeTitle(d)
         const modificationState = modificationStateByPosition.value.get(Number(d.id));
         const stateLabel = modificationState === "both" ? "Phosphorylation & Mutation"
@@ -521,6 +544,8 @@ watch(
     },
     { deep: true }
 );
+
+watch(() => [props.nodeColors, props.defaultNodeColor, props.nodeTooltips], applyNodeStyles)
 
 // Lifecycle
 onMounted(() => {

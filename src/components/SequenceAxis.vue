@@ -20,7 +20,7 @@ const { finalDomain, finalDomainSetter, lastUpdater, updateZone } = useSharedZoo
 const container = useTemplateRef<HTMLDivElement>('seq-container')
 
 const svg_height = 90
-const margin = { top: 30, right: 40, bottom: 30, left: 40 }
+const margin = { top: 30, right: 40, bottom: 30, left: 44 }
 let svg_width = 0, chart_width = 0, chart_height = 0
 
 let xScale: d3.ScaleLinear<number, number>
@@ -49,7 +49,8 @@ const renderPlot = () => {
     setPlotParams()
 
     const len = getSeqLen()
-    xScale = d3.scaleLinear().domain([1, len]).range([0, chart_width]).nice()
+    // residue i occupies [i - 0.5, i + 0.5]: same domain as the other tracks, so they line up
+    xScale = d3.scaleLinear().domain([0.5, len + 0.5]).range([0, chart_width])
     xAxis = d3.axisBottom(xScale)
 
     zoom = d3.zoom()
@@ -57,7 +58,7 @@ const renderPlot = () => {
         .translateExtent([[0, 0], [chart_width, chart_height]])
         .on('zoom', zoomed)
         .on('end', (event: any) => {
-            if (event.sourceEvent !== null) finalDomainSetter()
+            if (event.sourceEvent !== null || userDriven) finalDomainSetter()
         })
 
     const svgEl = d3.select(container.value)
@@ -114,17 +115,24 @@ const zoomed = (event: any) => {
     seqText
         ?.attr('x', (_: string, i: number) => newX(i + 1))
         .attr('visibility', newX.domain()[1] - newX.domain()[0] < 60 ? 'visible' : 'hidden')
-    if (event.sourceEvent !== null) {
+    if (event.sourceEvent !== null || userDriven) {
         updateZone(newX.domain(), container)
         emits('zoomed', event)
     }
 }
 
-const applyReset = () => svgInner?.transition().duration(2000).call(zoom.transform, d3.zoomIdentity)
-const zoomIn   = () => svgInner?.transition().duration(200).call(zoom.scaleBy, 1.5)
-const zoomOut  = () => svgInner?.transition().duration(200).call(zoom.scaleBy, 0.66)
-const panLeft  = () => svgInner?.transition().duration(500).call(zoom.translateBy,  10 * 1200 / getSeqLen(), 0)
-const panRight = () => svgInner?.transition().duration(500).call(zoom.translateBy, -10 * 1200 / getSeqLen(), 0)
+// Compass buttons zoom programmatically (no sourceEvent), which the other tracks would treat as
+// a sync echo. While one of these transitions runs, report it as a user zoom so they follow.
+let userDriven = false
+const drive = (transition: any) => {
+    userDriven = true
+    transition?.on('end.drive interrupt.drive', () => { userDriven = false })
+}
+const applyReset = () => drive(svgInner?.transition().duration(2000).call(zoom.transform, d3.zoomIdentity))
+const zoomIn   = () => drive(svgInner?.transition().duration(200).call(zoom.scaleBy, 1.5))
+const zoomOut  = () => drive(svgInner?.transition().duration(200).call(zoom.scaleBy, 0.66))
+const panLeft  = () => drive(svgInner?.transition().duration(500).call(zoom.translateBy,  10 * 1200 / getSeqLen(), 0))
+const panRight = () => drive(svgInner?.transition().duration(500).call(zoom.translateBy, -10 * 1200 / getSeqLen(), 0))
 
 const createCompass = () => {
     const btn = (sel: any, onClick: () => void) =>

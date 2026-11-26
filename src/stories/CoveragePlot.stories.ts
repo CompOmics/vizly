@@ -10,6 +10,7 @@ const meta: Meta<typeof CoveragePlot> = {
         showXAxis:          { control: 'boolean' },
         modificationMarker: { control: 'select', options: ['circle', 'line', 'star'] },
         modificationColor:  { control: 'color' },
+        peptideCap:         { control: 'select', options: ['square', 'round'] },
     },
 }
 
@@ -58,5 +59,24 @@ export const ColorByProjectFrequency: Story = {
         items:     SAMPLE_PEPTIDES,
         showXAxis:    false,
         colorByField: 'project_frequency',
+    },
+}
+
+export const ColorByCategoricalField: Story = {
+    args: {
+        sequence:           SAMPLE_SEQUENCE,
+        items:              SAMPLE_PEPTIDES.map((p, i) => ({ ...p, matched: i % 2 === 0 })),
+        showXAxis:          false,
+        colorByField:       'matched',
+        colorByFieldColors: { true: '#1b5e20', false: '#b7d9b9' },
+    },
+}
+
+export const RoundedCaps: Story = {
+    args: {
+        sequence:   SAMPLE_SEQUENCE,
+        items:   SAMPLE_PEPTIDES,
+        showXAxis:  false,
+        peptideCap: 'round',
     },
 }

@@ -7,7 +7,8 @@ const meta: Meta<typeof CoveragePlotGrouped> = {
     component: CoveragePlotGrouped,
     tags: ['autodocs'],
     argTypes: {
-        showXAxis: { control: 'boolean' },
+        showXAxis:  { control: 'boolean' },
+        peptideCap: { control: 'select', options: ['square', 'round'] },
     },
 }
 
@@ -27,5 +28,14 @@ export const WithXAxis: Story = {
         sequence:  SAMPLE_SEQUENCE,
         items:  SAMPLE_PEPTIDES,
         showXAxis: true,
+    },
+}
+
+export const RoundedCaps: Story = {
+    args: {
+        sequence:   SAMPLE_SEQUENCE,
+        items:   SAMPLE_PEPTIDES,
+        showXAxis:  false,
+        peptideCap: 'round',
     },
 }

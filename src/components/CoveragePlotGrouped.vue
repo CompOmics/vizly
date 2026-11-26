@@ -59,11 +59,15 @@ const props = defineProps({
     tooltipContent: {
         type: Function as PropType<(d: GroupedPeptide) => string>,
         default: null
+    },
+    peptideCap: {
+        type: String as PropType<'round' | 'square'>,
+        default: 'square'
     }
 })
 
 watch(
-    () => [props.items, props.sequence],
+    () => [props.items, props.sequence, props.peptideCap],
     () => {
         setSequence()
         setPeptidesArray()
@@ -326,7 +330,9 @@ const initPlot = () => {
         .attr('y2', (d: GroupedPeptide) => rowToY(d.y || 0))
         .attr('stroke', (d: GroupedPeptide) => colorScale(d.project_count))
         .attr('stroke-opacity', 1)
-        .attr('stroke-linecap', 'round')
+        // SVG has no literal "square" linecap that stays flush with x1/x2 — 'butt' is the
+        // sharp-corner equivalent here, since 'square' would extend bars past their bounds.
+        .attr('stroke-linecap', props.peptideCap === 'square' ? 'butt' : 'round')
         .attr('stroke-width', lineHeight)
 
     // Orange ticks for modification site

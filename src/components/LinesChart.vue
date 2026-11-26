@@ -27,6 +27,33 @@ let highlightRect = null
 const margin = { top: 10, right: 40, bottom: 30, left: 44 }
 let svg_width=0, svg_height=0, chart_width=0, chart_height=0, moveXaxis=0
 
+interface BioPropertyEntry {
+    position: number
+    residue: string
+    secondary_structure?: string
+    backbone_dynamics?: number
+    disordered_propensity?: number
+    early_folding?: number
+    [key: string]: any
+}
+
+const props = defineProps({
+    bioProperties: {
+        type: Array as PropType<BioPropertyEntry[]>,
+        default: () => []
+    },
+    showXAxis: {
+        type: Boolean,
+        default: false
+    },
+    // draw the selected-peptide band inside this chart; turn off when a TrackHighlight overlay is used
+    highlight: {
+        type: Boolean,
+        default: true
+    }
+})
+const emits = defineEmits(['zoomed'])
+
 watch(
     () => props.bioProperties,
     () => {
@@ -58,7 +85,7 @@ watch(
 )
 
 const updateHighlightRegion = (scale) => {
-    if (!highlightRect || !scale) return
+    if (!highlightRect || !scale || !props.highlight) return
 
     const start = Number(chosenPeptide[0])
     const end = Number(chosenPeptide[1])
@@ -139,27 +166,6 @@ const setData = () => {
     })
     return refactoredData
 }
-interface BioPropertyEntry {
-    position: number
-    residue: string
-    secondary_structure?: string
-    backbone_dynamics?: number
-    disordered_propensity?: number
-    early_folding?: number
-    [key: string]: any
-}
-
-const props = defineProps({
-    bioProperties: {
-        type: Array as PropType<BioPropertyEntry[]>,
-        default: () => []
-    },
-    showXAxis: {
-        type: Boolean,
-        default: false
-    }
-})
-const emits = defineEmits(['zoomed'])
 const setPlotParams = () => {
     svg_width = lineChart.value.offsetWidth,
     svg_height = 150,

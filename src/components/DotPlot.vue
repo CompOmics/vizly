@@ -4,7 +4,7 @@ import * as d3 from 'd3'
 import { useSharedZoomService } from '@/composables/SharedZoomService.js'
 import { setHighlightedPeptideService } from '@/composables/HighlightedPeptide.js'
 const { sharedZoom, finalDomain, finalDomainSetter, lastUpdater, updateZone } = useSharedZoomService()
-const { chosenPeptide, setPeptide } = setHighlightedPeptideService()
+const { chosenPeptide, setPeptide, clearPeptide } = setHighlightedPeptideService()
 
 const mutations = useTemplateRef('mutations-block')
 const props = defineProps({
@@ -25,6 +25,25 @@ const props = defineProps({
     tooltipContent: {
         type: Function as PropType<(entries: MutationEntry[], position: number) => string>,
         default: null
+    },
+    // give every distinct value of this field its own horizontal lane (e.g. 'clinical_significance'); null = single row
+    laneField: {
+        type: String,
+        default: null
+    },
+    // lane order (top to bottom); values not listed follow in order of first appearance
+    laneOrder: {
+        type: Array as PropType<string[] | null>,
+        default: null
+    },
+    laneHeight: {
+        type: Number,
+        default: 20
+    },
+    // draw the selected-peptide band inside this chart; turn off when a TrackHighlight overlay is used
+    highlight: {
+        type: Boolean,
+        default: true
     }
 })
 interface MutationEntry {
@@ -38,6 +57,9 @@ let x, y, svg, xAxis, yAxis, zoom, tooltip, mutationSites
 let highlightRect, clickLine
 let xAxisGroup: d3.Selection<SVGGElement, unknown, null, undefined> | null = null
 let currentX = null
+let lanes: string[] = []
+const laneIndex = new Map<string, number>()
+const laneOf = (d: MutationEntry): string => String(d[props.laneField as string] ?? 'Other')
 let mutationsByPosition = new Map<number, MutationEntry[]>()
 const margin = { top: 5, right: 40, bottom: 0, left: 44 }
 let svg_width=0, svg_height=0, chart_width=0, chart_height=0, moveXaxis=0
@@ -64,7 +86,7 @@ watch(
 )
 
 const updateHighlightRegion = (scale) => {
-    if (!highlightRect || !scale) return
+    if (!highlightRect || !scale || !props.highlight) return
 
     const start = Number(chosenPeptide[0])
     const end = Number(chosenPeptide[1])
@@ -100,6 +122,11 @@ const isMultipleMutationPosition = (position: number) => {
 }
 
 const getMutationColor = (d: MutationEntry): string => {
+    // in lane mode every dot is coloured by its own value, since one position can appear in several lanes
+    if (props.laneField && props.colorByField && props.colorMap) {
+        const val = d[props.colorByField]
+        return val !== undefined ? (props.colorMap[String(val)] ?? '#888888') : '#888888'
+    }
     if (props.colorByField && props.colorMap) {
         const entries = mutationsByPosition.get(d.mutation_position) || []
         const val = entries[0]?.[props.colorByField]
@@ -158,9 +185,17 @@ const emits = defineEmits(['zoomed'])
 
 const setPlotParams = () => {
     svg_width = mutations.value.offsetWidth
-    svg_height = props.showXAxis ? 50 : 25
+    lanes = []
+    laneIndex.clear()
+    if (props.laneField) {
+        const present = new Set((props.mutations || []).map(laneOf))
+        lanes = [...(props.laneOrder ?? []).filter(l => present.has(l)), ...[...present].filter(l => !(props.laneOrder ?? []).includes(l))]
+        lanes.forEach((l, i) => laneIndex.set(l, i))
+    }
+    // one row of 20px normally, one laneHeight-tall row per lane in lane mode
+    chart_height = lanes.length ? lanes.length * props.laneHeight : 20
+    svg_height = chart_height + margin.top + (props.showXAxis ? 25 : 0)
     chart_width = svg_width - margin.left - margin.right,
-    chart_height = 20,
     moveXaxis = 0;
 }
 const initPlot = () => {
@@ -237,6 +272,24 @@ const initPlot = () => {
         .attr('y2', chart_height + margin.top)
         .style('visibility', 'hidden')
 
+    // a faint guide line through the middle of every lane, in the lane's colour
+    svg.append('g')
+        .attr('class', 'lane-guides')
+        .style('pointer-events', 'none')
+        .selectAll('line')
+        .data(lanes)
+        .enter()
+        .append('line')
+        .attr('x1', 0)
+        .attr('x2', chart_width)
+        .attr('y1', (_l, i) => (i + 0.5) * props.laneHeight)
+        .attr('y2', (_l, i) => (i + 0.5) * props.laneHeight)
+        .style('stroke', l => (props.colorMap && props.colorMap[l]) || '#bbbbbb')
+        .style('stroke-opacity', 0.3)
+        .style('stroke-width', 1)
+        .append('title')
+        .text(l => l)
+
     const listenerRect = svg.append('rect')
         .attr('class','listener-rect')
         .attr('x', 0)
@@ -258,7 +311,7 @@ const initPlot = () => {
         .attr('class', 'mutation-site')
         .attr('r', 5)
         .attr('cx', d => x(d.mutation_position))
-        .attr('cy', d => 10)
+        .attr('cy', (d: MutationEntry) => lanes.length ? ((laneIndex.get(laneOf(d)) ?? 0) + 0.5) * props.laneHeight : 10)
         .style('fill', (d: MutationEntry) => getMutationColor(d))
         .on('click', (event, d) => {
             event.stopPropagation()
@@ -284,6 +337,7 @@ const initPlot = () => {
                 .on('click', (e) => {
                     e.stopPropagation()
                     closeTooltip()
+                    clearPeptide() // closing the tooltip also removes the highlight
                 })
         })
 

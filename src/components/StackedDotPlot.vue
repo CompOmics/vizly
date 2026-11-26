@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import * as d3 from 'd3'
-import { ref, reactive, watch, computed, onBeforeMount, onMounted } from 'vue'
+import { ref, reactive, watch, computed, onMounted } from 'vue'
 import { defaultModificationColors } from '../utils/modificationColors'
 
 // Types
@@ -26,6 +26,12 @@ interface PtmMapEntry {
     color: string
 }
 
+// Vertical stacking layout for PTM site dots (see placeSite/initProteinBlock below).
+const stackSpacing = 10        // vertical gap between dots stacked at the same position
+const stackBaselineMargin = 20 // gap between the baseline dot row and the axis/sequence text
+const stackTopPadding = 10     // headroom above the topmost dot so it isn't clipped
+const minChartHeight = 80      // floor for chart_height (plot area, excludes axis/label margin); keeps room for residue letters
+
 const colorScheme = [
     '#ff681e',
     '#5a2a82',
@@ -37,11 +43,16 @@ const colorScheme = [
     'black'
 ]
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     sequence: string
     modifications: Modification[]
     modificationColors?: Record<string, string> | null
-}>()
+    /** Modification types (e.g. 'Post-translational') shown initially; null shows all. */
+    defaultSelectedTypes?: string[] | null
+}>(), {
+    modificationColors: null,
+    defaultSelectedTypes: () => ['Post-translational', 'Chemical derivative'],
+})
 
 const activeColors = computed<Record<string, string>>(() => ({
     ...defaultModificationColors,
@@ -66,7 +77,7 @@ const ptmSitesGroup = ref<any>(null)
 const gradDefs = ref<any>(null)
 const modificationsSorted = ref<Modification[]>([])
 const modificationTypes = ref<ModificationType[]>([])
-const selectedPtmTypes = ref<string[]>(['post_translational', 'chemical_derivative'])
+const selectedPtmTypes = ref<string[]>([])
 
 // TODO move to some kind of util module
 function setModificationTypes(modList: Modification[]): ModificationType[] {
@@ -90,8 +101,33 @@ function setProteinSequenceAndPSites(sequence: string) {
     seqarray.value = sequence.split('')
 }
 
+// Largest number of modifications stacked at any single sequence position —
+// determines how tall the plot needs to be to avoid clipping the stack.
+function computeMaxStackCount(mods: Modification[]): number {
+    const counts: Record<number, number> = {}
+    let max = 1
+    for (const m of mods) {
+        const count = (counts[m.uniprotPosition] ?? 0) + 1
+        counts[m.uniprotPosition] = count
+        if (count > max) max = count
+    }
+    return max
+}
+
 function formatModificationType(modType: string): string {
     return modType.replace(/ |,|\.|-/g, '_').toLowerCase()
+}
+
+// modifications whose type is currently ticked in the legend
+function visibleModifications(): Modification[] {
+    const selected = new Set(selectedPtmTypes.value)
+    return modificationsSorted.value.filter(m => selected.has(formatModificationType(m.modificationType)))
+}
+
+// plot height needed for the tallest stack among the visible modifications
+function requiredHeight(): number {
+    const maxStack = computeMaxStackCount(visibleModifications())
+    return Math.max(minChartHeight, stackBaselineMargin + (maxStack - 1) * stackSpacing + stackTopPadding)
 }
 
 function getColorMap(ptmTypeList: string[]): Record<string, string> {
@@ -114,10 +150,12 @@ function createPtmMapping() {
 }
 
 function initProteinBlock() {
-    const margin = { top: 0, right: 40, bottom: 80, left: 40 }
+    const margin = { top: 0, right: 40, bottom: 42, left: 40 }
     const svg_width = (document.getElementById('proteinBlock') as HTMLElement).offsetWidth
-    const svg_height = 500
-    chart_height.value = svg_height - margin.top - margin.bottom
+    const maxStackCount = computeMaxStackCount(visibleModifications())
+    const requiredChartHeight = stackBaselineMargin + (maxStackCount - 1) * stackSpacing + stackTopPadding
+    chart_height.value = Math.max(minChartHeight, requiredChartHeight)
+    const svg_height = chart_height.value + margin.top + margin.bottom
     const moveXaxis = 0
     chart_width.value = svg_width - margin.left - margin.right
     const xMax = props.sequence.length
@@ -295,93 +333,68 @@ function createCompass() {
         .on('click', panRightbuttonAction)
 }
 
-function updatePlot() {
-    modificationTypes.value.forEach(el => {
-        if (selectedPtmTypes.value.includes(el.value)) {
-            svg2.value.selectAll('.' + el.value)
-                .transition()
-                .duration(1000)
-                .style('opacity', 1)
-        } else {
-            svg2.value.selectAll('.' + el.value)
-                .transition()
-                .duration(1000)
-                .style('opacity', 0)
-        }
-    })
-}
-
 function createPtmSites() {
     ptmSitesGroup.value = svg2.value.append('g').attr('id', 'circles')
 }
 
+// Only the modifications whose type is ticked are drawn. Every selection change re-stacks the
+// visible ones from the baseline up, so groups never float above gaps left by hidden types.
+let tooltip: d3.Selection<HTMLDivElement, unknown, HTMLElement, any> | null = null
+
 function renderPtmSites() {
-    const occupied: Record<number, number> = {}
+    const visible = visibleModifications()
 
-    ptmSites.value = ptmSitesGroup.value.selectAll('.site').data(
-        modificationsSorted.value.filter(m => ptmMap[m.modificationName].show),
-        (d: Modification) => modificationsSorted.value.indexOf(d)
-    )
+    // stack position of every visible dot: n-th dot at a sequence position sits n steps above the baseline
+    const stackCount: Record<number, number> = {}
+    const yOf = new Map<Modification, number>()
+    for (const m of visible) {
+        const n = stackCount[m.uniprotPosition] ?? 0
+        stackCount[m.uniprotPosition] = n + 1
+        yOf.set(m, (chart_height.value - stackBaselineMargin) - n * stackSpacing)
+    }
 
-    ptmSites.value
+    // keep the current zoom/pan when redrawing
+    const currentX = d3.zoomTransform(svg2.value.node()).rescaleX(xScale.value)
+    const indexOf = new Map(modificationsSorted.value.map((m, i) => [m, i]))
+
+    const sites = ptmSitesGroup.value.selectAll('.site').data(visible, (d: Modification) => indexOf.get(d))
+
+    sites.exit().remove()
+
+    sites.select('circle')
         .transition()
-        .select('circle')
-        .attr('cy', (d: Modification) => placeSite(d))
+        .duration(300)
+        .attr('cy', (d: Modification) => yOf.get(d))
 
-    const newPtmSites = ptmSites.value
-        .enter()
-        .append('g')
-        .classed('site', true)
-
-    const tooltip = d3
-        .select('body')
-        .append('div')
-        .attr('class', 'tooltip-protein-sequence')
-        .style('opacity', 0)
-
-    newPtmSites
+    const entered = sites.enter().append('g').classed('site', true)
+    entered
         .append('circle')
         .attr('r', 4)
-        .attr('cx', (d: Modification) => xScale.value(d.uniprotPosition))
-        .attr('cy', (d: Modification) => placeSite(d))
-        .attr('class', (d: Modification) => d.modificationType.replace(/ |,|\.|-/g, '_').toLowerCase())
-        .style('fill', (d: Modification) => activeColors.value[d.modificationType])
-        .style('stroke', (d: Modification) => activeColors.value[d.modificationType])
+        .attr('cx', (d: Modification) => currentX(d.uniprotPosition))
+        .attr('cy', (d: Modification) => yOf.get(d))
+        .attr('class', (d: Modification) => formatModificationType(d.modificationType))
+        .style('fill', (d: Modification) => activeColors.value[d.modificationType] ?? '#888888')
+        .style('stroke', (d: Modification) => activeColors.value[d.modificationType] ?? '#888888')
         .style('stroke-width', '2')
         .on('mouseover', (event: MouseEvent, d: Modification) => {
-            if (selectedPtmTypes.value.includes(formatModificationType(d.modificationType))) {
-                tooltip.transition().duration(200).style('opacity', 0.9)
-                tooltip
-                    .style('left', event.pageX + 'px')
-                    .style('top', (event.pageY - 28) + 'px')
-                    .html(
-                        `<p> Modified residue: ${d.modifiedResidue}<br />` +
-                        `${d.modificationType}: ${d.unimodModificationName}<br/>` +
-                        `Source: ${d.source}<br />` +
-                        `Unimod ID: ${d.unimodId}<br/>` +
-                        `UP position: ${d.uniprotPosition}<br/></p>`
-                    )
-            }
+            if (!tooltip) return
+            tooltip.transition().duration(200).style('opacity', 0.9)
+            tooltip
+                .style('left', event.pageX + 'px')
+                .style('top', (event.pageY - 28) + 'px')
+                .html(
+                    `<p> Modified residue: ${d.modifiedResidue}<br />` +
+                    `${d.modificationType}: ${d.unimodModificationName}<br/>` +
+                    `Source: ${d.source}<br />` +
+                    `Unimod ID: ${d.unimodId}<br/>` +
+                    `UP position: ${d.uniprotPosition}<br/></p>`
+                )
         })
         .on('mouseout', () => {
-            tooltip.transition().duration(500).style('opacity', 0)
+            tooltip?.transition().duration(500).style('opacity', 0)
         })
 
-    ptmSites.value.exit().remove()
-    ptmSites.value = newPtmSites.merge(ptmSites.value)
-
-    /**
-     * Places ptm sites vertically underneath each other.
-     * @return y coordinate
-     */
-    function placeSite(d: Modification): number {
-        if (occupied[d.uniprotPosition] === undefined || occupied[d.uniprotPosition] === 0) {
-            occupied[d.uniprotPosition] = 1
-        } else {
-            occupied[d.uniprotPosition]++
-        }
-        return 400 - (occupied[d.uniprotPosition] - 1) * 10
-    }
+    ptmSites.value = entered.merge(sites)
 }
 
 function createGradientDef() {
@@ -460,49 +473,109 @@ function zoomed(event: d3.D3ZoomEvent<SVGElement, unknown>) {
 function renderProteinView() {
     initProteinBlock()
     createPtmSites()
-    setTimeout(renderPtmSites, 3000)
+    renderPtmSites()
     createGradientDef()
     renderGradients()
     renderProteinSeq()
     createCompass()
 }
 
-// Lifecycle
-onBeforeMount(() => {
+function prepareData() {
     modificationTypes.value = setModificationTypes(props.modifications)
     modificationsSorted.value = [...props.modifications].sort((a, b) => {
         const a_type = a.modificationType.toLowerCase()
         const b_type = b.modificationType.toLowerCase()
         return a_type > b_type ? 1 : a_type < b_type ? -1 : 0
     })
-})
+    // keep the user's selection across re-renders, otherwise start from the defaults;
+    // if none of the defaults occur in the data, show everything rather than an empty plot
+    const available = modificationTypes.value.map(t => t.value)
+    const kept = selectedPtmTypes.value.filter(v => available.includes(v))
+    if (kept.length) {
+        selectedPtmTypes.value = kept
+        return
+    }
+    const wanted = props.defaultSelectedTypes
+        ? props.defaultSelectedTypes.map(formatModificationType).filter(v => available.includes(v))
+        : []
+    selectedPtmTypes.value = wanted.length ? wanted : available
+}
 
-onMounted(() => {
+function renderAll() {
+    const block = document.getElementById('proteinBlock')
+    if (!block || !props.sequence) return
+    d3.select(block).selectAll('*').remove()
+    d3.selectAll('.tooltip-protein-sequence').remove()
+    tooltip = d3.select('body').append('div').attr('class', 'tooltip-protein-sequence').style('opacity', 0)
+    Object.keys(ptmMap).forEach(k => delete ptmMap[k])
+    prepareData()
     setProteinSequenceAndPSites(props.sequence)
     createPtmMapping()
     renderProteinView()
-    updatePlot()
-})
+}
 
+// Lifecycle
+onMounted(renderAll)
+
+watch(() => [props.sequence, props.modifications], renderAll)
+
+// Redraw on every selection change. When the tallest stack changes, the plot height changes,
+// so the whole chart is rebuilt (keeping the current zoom); otherwise the dots just re-stack.
 watch(selectedPtmTypes, () => {
-    updatePlot()
+    if (!svg2.value || !ptmSitesGroup.value) return
+    if (requiredHeight() === chart_height.value) {
+        renderPtmSites()
+        return
+    }
+    const block = document.getElementById('proteinBlock')
+    if (!block) return
+    const transform = d3.zoomTransform(svg2.value.node())
+    d3.select(block).selectAll('*').remove()
+    renderProteinView()
+    svg2.value.call(zoom.value.transform, transform)
 })
 </script>
 <template lang="pug">
-div.row
-    .col-10(id="proteinBlock")
-    .col-2.protein_sequence_legend
-        b-form-group.mt-5
-            b-form-checkbox(
-                v-for="opt in modificationTypes"
-                v-model="selectedPtmTypes"
-                :key="opt.value"
-                :value="opt.value"
-                :class="opt.value"
-                stacked
-                ) {{ opt.text }} ({{ opt.count }})
+div.stacked-dot-plot
+    .stacked-dot-plot__chart(id="proteinBlock")
+    .stacked-dot-plot__legend
+        label.stacked-dot-plot__option(v-for="opt in modificationTypes" :key="opt.value")
+            input(type="checkbox" v-model="selectedPtmTypes" :value="opt.value")
+            span.stacked-dot-plot__swatch(:style="{ background: activeColors[opt.text] ?? '#888888' }")
+            | {{ opt.text }} ({{ opt.count }})
 </template>
 <style lang="scss">
+.stacked-dot-plot {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+.stacked-dot-plot__chart {
+    width: 100%;
+    min-width: 0;
+}
+// legend sits under the plot so the plot keeps the full width
+.stacked-dot-plot__legend {
+    display: grid;
+    grid-template-rows: repeat(2, auto);      // 2 labels per column, filled top to bottom
+    grid-template-columns: repeat(5, max-content); // columns hug their labels
+    grid-auto-flow: column;
+    gap: 4px 14px;
+    justify-content: center; // centred under the plot
+    font-size: 13px;
+}
+.stacked-dot-plot__option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+.stacked-dot-plot__swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: none;
+}
 .tooltip-protein-sequence {
     position: absolute;
     text-align: left;
